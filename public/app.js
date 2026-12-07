@@ -135,7 +135,7 @@ function shell() {
       <nav>${NAV.filter((n) => isRole(n[2])).map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav>
       <div class="foot"><div><b>${esc(ME.name)}</b> · ${esc(ME.role)}</div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="clock">${ME.clocked_in ? 'Clock out' : 'Clock in'}</button><a href="#" id="logout">Sign out</a></div>
-        <div style="margin-top:10px"><a href="https://openrepairpos.com" target="_blank" rel="noopener">OpenRepairPOS</a> · free & open source${S.p4c_enabled ? '<br>Parts by <a href="https://parts4cells.com" target="_blank" rel="noopener">Parts4Cells</a>' : ''}</div></div>
+        <div style="margin-top:10px"><a href="https://www.facebook.com/powerrenderlab" target="_blank" rel="noopener">PowerRender</a> internal system portal${S.p4c_enabled ? '<br>Developed By <a href="https://www.facebook.com/Ah.Kh.MAZHAR" target="_blank" rel="noopener">Ahmed Khalid</a>' : ''}</div></div>
     </aside><main id="main"></main></div>`;
   drawTimerBadge();
   $('#logout').onclick = act(async () => { await POST('/logout'); ME = null; boot(); });
