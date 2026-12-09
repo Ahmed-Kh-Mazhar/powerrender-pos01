@@ -1,9 +1,9 @@
-/* LOGO PRINT HEADER: store a browser-local logo data URL, add Store settings controls, brand print documents and public tracking. */
+/* LOGO PRINT HEADER: store the shop logo server-side, add Store settings controls, brand print documents and public tracking. */
 (() => {
   'use strict';
-  const KEY = 'orp_store_logo_data_url';
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const getLogo = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+  const esc = (v) => String(v ?? '').replace(/[&<>']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let logoCache = ''; // loaded from /api/settings/logo
+  const getLogo = () => logoCache;
   const setNotice = (message, isError = false) => {
     const toast = document.getElementById('toast');
     if (!toast) return;
@@ -17,6 +17,14 @@
     ? `<img class="${cls}" src="${esc(data)}" alt="Store logo" style="${style}" onerror="this.hidden=true">`
     : '';
 
+  async function loadLogo() {
+    try {
+      const r = await fetch('/api/settings/logo');
+      if (r.ok) { const data = await r.json(); logoCache = data.logo || ''; }
+    } catch { logoCache = ''; }
+    updateBranding();
+  }
+
   // <!-- LOGO PRINT HEADER: upload UI is added to Settings → Store without disturbing the existing settings form. -->
   function addStoreLogoControls() {
     const settingsTab = document.getElementById('tab');
@@ -25,12 +33,7 @@
     const section = document.createElement('section');
     section.id = 'orp-logo-setting';
     section.className = 'field';
-    section.innerHTML = `<!-- LOGO PRINT HEADER: logo upload and preview -->
-      <label for="orp-logo-file">Store logo for receipts, invoices and tracking</label>
-      <input id="orp-logo-file" type="file" accept="image/png,image/jpeg,image/webp">
-      <p class="small muted">PNG, JPG or WebP; maximum 1 MB. The logo is saved in this browser.</p>
-      <div id="orp-logo-preview" style="margin:8px 0"></div>
-      <button type="button" class="btn sm" id="orp-logo-remove">Remove logo</button>`;
+    section.innerHTML = `<!-- LOGO PRINT HEADER: logo upload and preview -->\n      <label for="orp-logo-file">Store logo for receipts, invoices and tracking</label>\n      <input id="orp-logo-file" type="file" accept="image/png,image/jpeg,image/webp">\n      <p class="small muted">PNG, JPG or WebP; maximum 1 MB. The logo is saved for your shop.</p>\n      <div id="orp-logo-preview" style="margin:8px 0"></div>\n      <button type="button" class="btn sm" id="orp-logo-remove">Remove logo</button>`;
     const saveButton = form.querySelector('button[type="submit"], button:not([type])');
     if (saveButton) form.insertBefore(section, saveButton);
     else form.appendChild(section);
@@ -40,7 +43,7 @@
       preview.innerHTML = imageMarkup(getLogo(), 'orp-logo-preview-image', 'display:block;max-width:180px;max-height:90px;object-fit:contain');
       section.querySelector('#orp-logo-remove').disabled = !getLogo();
     };
-    section.querySelector('#orp-logo-file').addEventListener('change', (event) => {
+    section.querySelector('#orp-logo-file').addEventListener('change', async (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
@@ -53,26 +56,30 @@
         event.target.value = '';
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/.test(reader.result)) {
-          setNotice('Could not read that logo image.', true);
-          return;
-        }
-        try {
-          localStorage.setItem(KEY, reader.result);
-          drawPreview();
-          setNotice('Logo saved in this browser.');
-        } catch {
-          setNotice('Could not save the logo; browser storage may be full.', true);
-        }
-      };
-      reader.onerror = () => setNotice('Could not read that logo image.', true);
-      reader.readAsDataURL(file);
+      const formData = new FormData();
+      formData.append('logo', file);
+      try {
+        const r = await fetch('/api/settings/logo', { method: 'POST', body: formData });
+        if (!r.ok) { const data = await r.json().catch(() => ({})); setNotice(data.error || 'Could not upload the logo.', true); event.target.value = ''; return; }
+        const data = await r.json();
+        logoCache = data.logo || '';
+        drawPreview();
+        setNotice('Logo saved for your shop.');
+      } catch {
+        setNotice('Could not upload the logo.', true);
+        event.target.value = '';
+      }
     });
-    section.querySelector('#orp-logo-remove').addEventListener('click', () => {
-      try { localStorage.removeItem(KEY); drawPreview(); setNotice('Logo removed from this browser.'); }
-      catch { setNotice('Could not remove the saved logo.', true); }
+    section.querySelector('#orp-logo-remove').addEventListener('click', async () => {
+      try {
+        const r = await fetch('/api/settings/logo', { method: 'DELETE' });
+        if (!r.ok) throw new Error();
+        logoCache = '';
+        drawPreview();
+        setNotice('Logo removed.');
+      } catch {
+        setNotice('Could not remove the logo.', true);
+      }
     });
     drawPreview();
   }
@@ -119,6 +126,5 @@
   }
   const observer = new MutationObserver(updateBranding);
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('storage', updateBranding);
-  updateBranding();
+  loadLogo();
 })();

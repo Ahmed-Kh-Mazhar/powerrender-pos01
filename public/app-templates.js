@@ -28,6 +28,8 @@
   const NAMES = { receipt: 'Receipt template', invoice: 'Invoice template', tracking: 'Tracking page template' };
   let templates = load();
   let previewTimer;
+  let tplLogo = '';
+  fetch('/api/settings/logo').then((r) => r.ok ? r.json() : {}).then((d) => { tplLogo = d.logo || ''; }).catch(() => {});
 
   function load() {
     try {
@@ -73,7 +75,7 @@
     return `<${tag} class="orp-tpl-preview-field"><b>${ESC(c.label)}:</b> ${content}</${tag}>`;
   }
   function previewMarkup(template) {
-    const logo = (() => { try { return localStorage.getItem('orp_store_logo_data_url') || ''; } catch { return ''; } })();
+    const logo = tplLogo;
     const image = logo ? `<img alt="Store logo" src="${ESC(logo)}" style="max-width:90px;max-height:42px;object-fit:contain">` : '<strong>Sample Repair Shop</strong>';
     if (template === 'tracking') return `<div class="orp-tpl-paper"><header>${cfg(template, 'store_name').enabled ? image : ''}<h2>Repair status</h2>${previewField(template, 'ticket_number', 'T-1042', 'p')}${previewField(template, 'device', 'Apple iPhone 15', 'p')}</header>
       ${cfg(template, 'status').enabled ? `<section><h3>${ESC(cfg(template, 'status').label)}</h3><p>Ready for pickup</p><ol><li>New</li><li>In repair</li><li>Ready for pickup</li></ol></section>` : ''}

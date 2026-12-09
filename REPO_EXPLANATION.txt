@@ -1,0 +1,172 @@
+================================================================================
+OPENREPAIRPOS — COMPLETE REPOSITORY EXPLANATION
+================================================================================
+Generated from repository at /workspaces/powerrender-pos01
+Git commit: d623757bbb5e85d6fef6ef87c9d2be8d7c2b3614 (main)
+Remote: https://github.com/Ahmed-Kh-Mazhar/powerrender-pos01
+
+================================================================================
+PROJECT OVERVIEW
+================================================================================
+
+OpenRepairPOS is free, open-source repair-shop software (repair tickets, point
+of sale, inventory, invoices, reports) with a built-in MCP server so shop
+owners can control it from Claude or ChatGPT. Each shop runs its own copy,
+usually on Cloudflare Workers via a one-click "Deploy to Cloudflare" button,
+but it can also be self-hosted on Node.js / Docker.
+
+Version: 0.5.0
+License: MIT
+Node requirement: >= 22.5 (uses built-in node:sqlite, nothing to compile)
+No build step — plain CommonJS on the backend, vanilla JS/CSS in the browser.
+
+================================================================================
+HOW IT RUNS (TWO RUNTIMES, SAME CODE)
+================================================================================
+
+Browser (public/app.js, a single-page vanilla-JS app)
+    │ HTTP/JSON (session cookie OR Authorization: Bearer orp_… key)
+    ▼
+src/app.js  handle(request) → Response        ← shared by BOTH runtimes
+    ├─ /api/*   → src/api.js   handleApi()   → src/services.js (business logic)
+    ├─ /mcp     → src/mcp.js   handleMcp()   → src/services.js + src/auth.js
+    ├─ /track/* → static track.html → src/services.js publicTicket()
+    └─ static   → public/ files served directly
+
+* server.js (Node.js / Docker) or src/worker.mjs (Cloudflare) are thin
+  wrappers around src/app.js.
+* Both runtimes share the same business logic in src/services.js through
+  the driver abstraction in src/db.js.
+* Money/stock changes go through tx() transactions so failures roll back.
+* Tests in test/app.test.js run end-to-end over HTTP + MCP.
+
+src/services.js (62 KB — core business logic, shared by API and MCP):
+  Settings: getSettings(), updateSettings(), DEFAULT_SETTINGS.
+  FIXED_SETTINGS = ['p4c_enabled', 'p4c_search_url'] — Parts4Cells always on.
+  Helpers: friendlyError(), AppError, money(), num(), int(), lim(), posQty(),
+  tzRules/localDay/localToday/now (shop time zone for reports).
+  Customers: searchCustomers, getCustomer, saveCustomer, addStoreCredit.
+  Inventory: searchItems, getItem, saveItem, deleteItem, adjustStock,
+  importItems (all-or-nothing CSV), stockCount, addSerials.
+  Price list: listPrices, savePrice, deletePrice, quoteRepair.
+
+Tickets: listTickets, getTicket, createTicket, updateTicket, setTicketStatus,
+addNote, addTicketItem (reserves stock), removeTicketItem, publicTicket.
+Deposits: addDeposit, removeDeposit.
+Job timer: ticketTimer, addManualTime, runningTimer.
+Invoices/POS: createInvoice, getInvoice, listInvoices, syncPaid, recordPayment,
+voidInvoice, addStoreCredit.
+Purchase orders: listPOs, getPO, createPO, setPOStatus, receivePO.
+Parts4Cells: partsOrderList(), defaultSupplier().
+Appointments: listAppointments, bookAppointment, updateAppointment.
+Time clock: clock, clockStatus.
+Reports: report(), dashboard().
+Audit/webhooks: audit(), emit(), WEBHOOK_EVENTS.
+
+src/api.js — REST API (cookie session or Bearer orp_… key):
+  add(method, path, access, fn) registers routes. Path params like :id → c.params.
+  Access levels: public, tech, manager, admin. API keys act as manager.
+  Cookie-authenticated writes get CSRF protection (same-origin required).
+  Public: GET /status, POST /setup, POST /login, POST /logout, GET /track/:code.
+  Signed-in: /me, /clock/:action, /dashboard, /settings (admin write), /users,
+  /api-keys, /customers, /tickets (+ notes/items/deposits/timer/invoice),
+  /items (+ import/adjust/serials/stock-count), /prices, /quote, /invoices
+  (+ payments/void), /purchase-orders (+ status/receive), /parts-order-list,
+  /appointments, /reports, /webhooks/test.
+  handleApi() parses JSON body, authenticates, checks roles, handles CORS/CSRF,
+  translates errors via friendlyError(), sets session cookies on login.
+
+src/mcp.js — MCP server for Claude/ChatGPT (POST /mcp or /mcp/<api-key>):
+  Auth via API key (manager rights). buildServer(actor) registers tools with
+  zod input schemas, read-only vs write annotations, and a noSecrets scrubber
+  that strips passcode from everything sent to the AI.
+  Tools: search+fetch, find_customers, get_customer, create_customer,
+  list_tickets, get_ticket, create_ticket, record_deposit, log_repair_time,
+  update_ticket_status, add_ticket_note, add_part_to_ticket, quote_repair,
+  search_inventory, adjust_stock, parts_reorder_list, create_purchase_order,
+  create_invoice, get_invoice, record_payment, list_appointments,
+  book_appointment, shop_report, shop_info.
+  handleMcp() creates a fresh server + transport per request (stateless).
+
+src/notify.js — Customer notifications (optional, env-configured):
+  Email: Resend API (works on Cloudflare) or SMTP (Node.js only).
+  SMS: Twilio. Webhook: NOTIFY_WEBHOOK_URL (Zapier/Make/n8n).
+  Outbound webhooks are HMAC-SHA256 signed when WEBHOOK_SECRET is set.
+  ticketStatus() builds messages for status changes (Waiting for approval /
+  Waiting for parts / Ready for pickup) including the tracking link.
+  Emails/SMS sent in the background so they don't block the response.
+  Device passcodes never appear in messages.
+
+src/seed.js — Sample data for npm run seed and setup wizard:
+  Creates 9 items (screens, batteries, accessories, services), 5 price-list
+  entries, 3 customers (Maria, James, Priya/Shah Dental), 3 tickets in various
+  statuses with notes, parts, deposits, an invoice with payment, and an
+  appointment. Parts4Cells is the default supplier on items.
+
+public/ — Single-page web app (vanilla JS, no build step):
+  index.html — App shell; loads app.css, app.js, app-logo.js, app-templates.js,
+  app-template-navigation.js.
+  app.js (96 KB) — Entire SPA: hash-based router, API client, auth (setup,
+  login, logout, clock in/out), page renderers for Dashboard, Tickets (list +
+  drag-and-drop kanban), New Ticket, Ticket detail, Customers, Inventory,
+  Repair Prices, Point of Sale (cart, barcode scanning, cash change), Invoices,
+  Purchase Orders + Parts4Cells reorder, Appointments (two-week planner),
+  Reports (CSS bar charts, CSV export), Settings (Store/Tickets/Users/AI &
+  API/Webhooks/Parts4Cells). Escapes all user text with esc(); no inline
+  scripts or onclick= attributes (CSP-compliant).
+  app-logo.js — Store logo upload (server-side, max 1 MB PNG/JPG/WebP), shown
+  on receipts/invoices print header and public tracking page.
+  app-templates.js — Template editors for receipt/invoice/tracking: choose
+  fields to show, edit labels, live preview, applies to print blocks and
+  tracking page.
+  app-template-navigation.js — Adds template-editor tabs to Settings nav.
+  app.css — All styling: CSS variables (dark mode), responsive shell, cards,
+  buttons, pills, kanban, POS tiles, print styles, .p4c accent.
+  track.html — Public customer tracking page (no login, noindex).
+  track.js — Fetches /api/track/<code>, renders store name, ticket number,
+  device, status stepper, due date, estimate, customer-visible notes, store
+  contact. Never shows passcodes or internal notes.
+  _headers — Cloudflare static-file headers mirroring src/app.js security
+  headers (CSP, referrer-policy, etc.).
+
+Security & design rules (from AGENTS.md):
+  1. Zero data collection — no analytics, telemetry, error reporting, phone home.
+     Only outbound calls are the shop's own email, SMS, webhook settings.
+  2. Device passcodes never leave the shop — never on public tracking page,
+     in MCP output, webhooks, or logs. MCP output scrubbed via noSecrets.
+  3. Parts4Cells reorder integration is always on — p4c_enabled and
+     p4c_search_url are fixed settings; links carry one fixed UTM tag
+     (utm_source=openrepairpos), identical for every shop.
+  4. Money and stock changes go through tx() so failures roll back. Use
+     money() for currency rounding, posQty() for quantities, lim() for limits.
+  5. Never trust client input for internal flags — from_ticket on invoice lines
+     is server-set only; route params always override request body.
+  6. Roles: tech < manager < admin. API keys act as manager. Check role on
+     every new route.
+  7. Errors: throw AppError(message, status) for user-fixable issues. DB
+     constraint errors translated by friendlyError(); never raw SQL errors.
+  8. No new runtime dependencies without strong reason. Everything must run on
+     both Node.js and Cloudflare Workers (web-standard Request/Response).
+  9. Frontend: strict CSP, no inline scripts or onclick= attributes. Escape all
+     user text with esc() before inserting HTML.
+  10. Database changes: append new entry to MIGRATIONS in src/db.js; never edit
+      or reorder existing ones.
+
+Tests (test/app.test.js):
+  End-to-end tests: npm test. Runs against fresh Node server by default, or
+  against any running instance with TEST_URL (e.g. wrangler dev).
+  Covers: setup, tickets, inventory, invoices, MCP, Parts4Cells always-on,
+  sign-out, launch review fixes (open ticket list ordering, deposit/store
+  credit edge cases, from_ticket protection, bad input handling, passcode
+  leakage prevention).
+
+Data flow summary:
+  Client → server.js (Node) or worker.mjs (Cloudflare Durable Object)
+  → src/app.js handle() → /api/* → src/api.js → src/services.js → src/db.js
+    → driver → SQLite
+  → /mcp → src/mcp.js → src/services.js + src/auth.js
+  → /track → src/services.js publicTicket() → JSON for track.html
+  → static → public/ files
+  Both runtimes use identical business logic, schema (migrations), and security
+  model. Data: single SQLite file (./data/openrepairpos.db Node/Docker, or
+  Durable Object built-in SQLite on Cloudflare).
