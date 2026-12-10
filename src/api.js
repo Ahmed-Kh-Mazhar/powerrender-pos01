@@ -62,6 +62,7 @@ add('GET', '/tickets', 'tech', (c) => S.listTickets({ ...c.query, open: c.query.
 add('POST', '/tickets', 'tech', (c) => S.createTicket(c.body, c.user));
 add('GET', '/tickets/:id', 'tech', (c) => S.getTicket(c.params.id));
 add('PUT', '/tickets/:id', 'tech', (c) => S.updateTicket(c.id, c.body, c.user));
+add('DELETE', '/tickets/:id', 'manager', (c) => S.deleteTicket(c.params.id, c.user));
 add('POST', '/tickets/:id/notes', 'tech', (c) => {
   if (!['internal', 'diagnostic'].includes(c.body.type || 'internal')) throw new S.AppError('type must be internal or diagnostic');
   S.addNote({ ticket_id: c.id, type: c.body.type || 'internal', body: String(c.body.body || '') }, c.user);

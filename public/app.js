@@ -193,10 +193,11 @@ async function pageDashboard(el) {
 }
 function ticketTable(rows) {
   if (!rows.length) return '<div class="empty">No tickets.</div>';
-  return `<div class="table-wrap"><table><tr><th>Ticket</th><th>Customer</th><th>Device</th><th>Status</th><th>Due</th><th>Tech</th></tr>
+  return `<div class="table-wrap"><table><tr><th>Ticket</th><th>Customer</th><th>Device</th><th>Status</th><th>Due</th><th>Tech</th><th></th></tr>
     ${rows.map((t) => `<tr class="click ${t.overdue ? 'overdue' : ''}" data-href="#/tickets/${t.id}"><td class="mono">${esc(t.number)}</td><td>${esc(t.customer_name)}<div class="small muted">${esc(t.customer_phone)}</div></td>
       <td>${esc([t.brand, t.model].join(' ').trim() || t.device_type)}<div class="small muted">${esc((t.issue || '').slice(0, 60))}</div></td><td>${statusPill(t.status)}</td>
-      <td>${t.overdue ? `<span class="pill bad">${d(t.due_date)}</span>` : d(t.due_date)}</td><td>${esc(t.assigned_name || '')}</td></tr>`).join('')}</table></div>`;
+      <td>${t.overdue ? `<span class="pill bad">${d(t.due_date)}</span>` : d(t.due_date)}</td><td>${esc(t.assigned_name || '')}</td>
+      <td>${isRole('manager') ? `<button class="btn sm danger" data-delete="${t.id}">Delete</button>` : ''}</td></tr>`).join('')}</table></div>`;
 }
 const bindRows = (el) => $$('tr[data-href]', el).forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
 
@@ -221,6 +222,8 @@ async function pageTickets(el) {
     $('#res').innerHTML = v === 'kanban' ? kanban(rows) : `<div class="card">${ticketTable(rows)}</div>`;
     bindRows(el);
     if (v === 'kanban') bindKanban(load);
+  // Delete handler for kanban view (only shows for manager/admin)
+  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; await DEL(`/tickets/${b.dataset.delete}`); reload(); })));
   };
   let t; $('#flt').oninput = () => { clearTimeout(t); t = setTimeout(load, 200); };
   $('#flt').onsubmit = (e) => e.preventDefault();
@@ -231,7 +234,7 @@ function kanban(rows) {
   const statuses = S.ticket_statuses.filter((s) => !S.closed_statuses.includes(s) || rows.some((r) => r.status === s));
   return `<div class="kanban">${statuses.map((s) => { const list = rows.filter((r) => r.status === s); return `<div class="lane" data-status="${esc(s)}"><h3><span>${esc(s)}</span><span>${list.length}</span></h3>
     ${list.map((t) => `<div class="kcard ${t.overdue ? 'overdue' : ''}" draggable="true" data-id="${t.id}"><div class="row" style="justify-content:space-between"><a class="mono" href="#/tickets/${t.id}">${esc(t.number)}</a><span class="small muted">${d(t.due_date)}</span></div>
-      <div><b>${esc([t.brand, t.model].join(' ').trim())}</b></div><div class="small muted">${esc(t.customer_name)} · ${esc((t.issue || '').slice(0, 40))}</div></div>`).join('')}</div>`; }).join('')}</div>`;
+      <div><b>${esc([t.brand, t.model].join(' ').trim())}</b></div><div class="small muted">${esc(t.customer_name)} · ${esc((t.issue || '').slice(0, 40))}</div></div>${isRole('manager') ? `<div class="small" style="justify-content:flex-end"><button class="btn sm danger" data-delete="${t.id}">Delete</button></div>` : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
 }
 function bindKanban(reload) {
   $$('.kcard').forEach((c) => (c.ondragstart = (e) => e.dataTransfer.setData('text', c.dataset.id)));
@@ -367,6 +370,7 @@ async function pageTicket(el, id) {
   $('#nf').onsubmit = act(async (e) => { await POST(`/tickets/${t.id}/notes`, form(e.target)); reload(); });
   $('#copy').onclick = () => navigator.clipboard.writeText(trackUrl).then(() => toast('Copied'));
   $$('[data-rm]', el).forEach((b) => (b.onclick = act(async () => { await DEL(`/tickets/${t.id}/items/${b.dataset.rm}`); reload(); })));
+  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; await DEL(`/tickets/${b.dataset.delete}`); reload(); })));
   if ($('#inv')) $('#inv').onclick = act(async () => { const inv = await POST(`/tickets/${t.id}/invoice`); toast('Invoice ' + inv.number); location.hash = '#/invoices/' + inv.id; });
   $('#addpart').onclick = () => pickItem(async (item, qty) => { await POST(`/tickets/${t.id}/items`, { item_id: item.id, qty }); reload(); });
   $('#addlabor').onclick = () => {
