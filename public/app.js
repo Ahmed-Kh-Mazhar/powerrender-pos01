@@ -131,7 +131,7 @@ window.addEventListener('hashchange', () => ME && route());
 function shell() {
   if ($('#main')) return $('#main');
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side" id="side"><div class="logo"><i></i>${esc(S.store_name)}</div>
+    <aside class="side" id="side"><div class="logo"><span class="orp-shell-logo"></span>${esc(S.store_name)}</div>
       <nav>${NAV.filter((n) => isRole(n[2])).map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav>
       <div class="foot"><div><b>${esc(ME.name)}</b> · ${esc(ME.role)}</div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="clock">${ME.clocked_in ? 'Clock out' : 'Clock in'}</button><a href="#" id="logout">Sign out</a></div>
@@ -142,7 +142,7 @@ function shell() {
   $('#clock').onclick = act(async (e) => { const r = await POST('/clock/' + (ME.clocked_in ? 'out' : 'in')); ME.clocked_in = r.clocked_in; $('#clock').textContent = r.clocked_in ? 'Clock out' : 'Clock in'; toast(r.clocked_in ? 'Clocked in' : 'Clocked out'); });
   return $('#main');
 }
-function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<i></i>${esc(S.store_name)}`; document.title = `${S.store_name} · OpenRepairPOS`; }
+function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<span class="orp-shell-logo"></span>${esc(S.store_name)}`; document.title = `${S.store_name} · OpenRepairPOS`; }
 function drawTimerBadge() {
   let b = $('#timer-badge');
   if (!b) { b = document.createElement('a'); b.id = 'timer-badge'; b.className = 'pill ok'; b.style.cssText = 'display:block;margin:10px 10px 0;text-align:center'; $('.side nav')?.after(b); }
@@ -400,7 +400,7 @@ async function pageTicket(el, id) {
     ${t.signature ? `<img src="${esc(t.signature)}" style="max-width:220px">` : '<p>Signature: ______________________</p>'}</div>`);
 }
 function docHead(title, number, date) {
-  return `<div class="head"><div><div style="font-size:18px;font-weight:700">${esc(S.store_name)}</div><div>${esc(S.store_address)}</div><div>${esc(S.store_phone)} ${esc(S.store_email)}</div></div>
+  return `<div class="head"><div><span class="orp-print-logo"></span><div style="font-size:18px;font-weight:700">${esc(S.store_name)}</div><div>${esc(S.store_address)}</div><div>${esc(S.store_phone)} ${esc(S.store_email)}</div></div>
     <div style="text-align:right"><div style="font-size:18px;font-weight:700">${esc(title)}</div><div>${esc(number)}</div><div>${dt(date)}</div></div></div>`;
 }
 function signaturePad(onSave) {

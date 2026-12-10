@@ -188,53 +188,6 @@ test('setup, tickets, inventory, invoices, MCP', async (t) => {
     assert.equal((await call('GET', '/api/me')).status, 200);
   });
 
-  await t.test('store logo upload, retrieval and removal', async () => {
-    // No logo initially
-    let r = await call('GET', '/api/settings/logo');
-    assert.equal(r.status, 200);
-    assert.equal(r.body.logo, '');
-
-    // Upload a valid 1x1 PNG via multipart/form-data
-    const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    const pngBytes = Buffer.from(pngBase64, 'base64');
-    const boundary = '----orp-logo-test-boundary';
-    const body = Buffer.concat([
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="logo"; filename="logo.png"\r\nContent-Type: image/png\r\n\r\n`),
-      pngBytes,
-      Buffer.from(`\r\n--${boundary}--\r\n`),
-    ]);
-    r = await fetch(base + '/api/settings/logo', {
-      method: 'POST',
-      headers: { cookie, 'Content-Type': `multipart/form-data; boundary=${boundary}` },
-      body,
-    });
-    assert.equal(r.status, 200, JSON.stringify(await r.clone().text()));
-    const uploaded = await r.json();
-    assert.ok(uploaded.logo.startsWith('data:image/png;base64,'));
-
-    // GET returns the uploaded logo
-    r = await call('GET', '/api/settings/logo');
-    assert.equal(r.status, 200);
-    assert.equal(r.body.logo, uploaded.logo);
-
-    // Invalid file type is rejected
-    const txtBody = Buffer.concat([
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="logo"; filename="logo.txt"\r\nContent-Type: text/plain\r\n\r\nnot an image\r\n--${boundary}--\r\n`),
-    ]);
-    r = await fetch(base + '/api/settings/logo', {
-      method: 'POST',
-      headers: { cookie, 'Content-Type': `multipart/form-data; boundary=${boundary}` },
-      body: txtBody,
-    });
-    assert.equal(r.status, 400);
-
-    // Remove the logo
-    r = await fetch(base + '/api/settings/logo', { method: 'DELETE', headers: { cookie } });
-    assert.equal(r.status, 200);
-    r = await call('GET', '/api/settings/logo');
-    assert.equal(r.status, 200);
-    assert.equal(r.body.logo, '');
-  });
 
   await t.test('MCP: rejects without key, works with key', async () => {
     const bad = await fetch(base + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });

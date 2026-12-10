@@ -114,7 +114,7 @@ public/ — Single-page web app (vanilla JS, no build step):
   Reports (CSS bar charts, CSV export), Settings (Store/Tickets/Users/AI &
   API/Webhooks/Parts4Cells). Escapes all user text with esc(); no inline
   scripts or onclick= attributes (CSP-compliant).
-  app-logo.js — Store logo upload (server-side, max 1 MB PNG/JPG/WebP), shown
+  app-logo.js — Static logo images from public/images folder (logo-light for shell, logo-print for receipts/invoices, logo-track for tracking page)
   on receipts/invoices print header and public tracking page.
   app-templates.js — Template editors for receipt/invoice/tracking: choose
   fields to show, edit labels, live preview, applies to print blocks and
