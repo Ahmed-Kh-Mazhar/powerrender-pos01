@@ -223,7 +223,7 @@ async function pageTickets(el) {
     bindRows(el);
     if (v === 'kanban') bindKanban(load);
   // Delete handler for kanban view (only shows for manager/admin)
-  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; await DEL(`/tickets/${b.dataset.delete}`); reload(); })));
+  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); })));
   };
   let t; $('#flt').oninput = () => { clearTimeout(t); t = setTimeout(load, 200); };
   $('#flt').onsubmit = (e) => e.preventDefault();
@@ -370,7 +370,7 @@ async function pageTicket(el, id) {
   $('#nf').onsubmit = act(async (e) => { await POST(`/tickets/${t.id}/notes`, form(e.target)); reload(); });
   $('#copy').onclick = () => navigator.clipboard.writeText(trackUrl).then(() => toast('Copied'));
   $$('[data-rm]', el).forEach((b) => (b.onclick = act(async () => { await DEL(`/tickets/${t.id}/items/${b.dataset.rm}`); reload(); })));
-  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; await DEL(`/tickets/${b.dataset.delete}`); reload(); })));
+  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); })));
   if ($('#inv')) $('#inv').onclick = act(async () => { const inv = await POST(`/tickets/${t.id}/invoice`); toast('Invoice ' + inv.number); location.hash = '#/invoices/' + inv.id; });
   $('#addpart').onclick = () => pickItem(async (item, qty) => { await POST(`/tickets/${t.id}/items`, { item_id: item.id, qty }); reload(); });
   $('#addlabor').onclick = () => {
