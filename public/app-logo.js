@@ -27,7 +27,7 @@
     $$('.orp-shell-logo').forEach((ph) => {
       if (ph.dataset.orpLogoPlaced) return;
       ph.dataset.orpLogoPlaced = '1';
-      placeLogo(ph, '/images/logo-light.png', 'Add public/images/logo-light.png', 'display:inline-block;width:32px;height:32px;object-fit:contain;margin-right:6px;vertical-align:middle');
+      placeLogo(ph, '/images/logo-light.png', 'Add public/images/logo-light.png', 'display:block;width:100%;height:auto;object-fit:contain;margin:0 0 4px 0;');
     });
   }
 
