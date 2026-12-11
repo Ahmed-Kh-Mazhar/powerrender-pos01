@@ -460,6 +460,22 @@ function deleteTicket(id, actor) {
   });
 }
 
+function deleteTicket(id, actor) {
+  // Only admins and managers can delete tickets (tech role cannot)
+  const allowedRoles = ['manager', 'admin'];
+  if (!actor || !allowedRoles.includes(actor.role)) {
+    throw new AppError('Only admins and managers can delete tickets', 403);
+  }
+  return tx(() => {
+    const t = get('SELECT number, invoice_id FROM tickets WHERE id = ?', id);
+    if (!t) throw notFound('Ticket');
+    if (t.invoice_id) throw new AppError('Cannot delete ticket that is already invoiced — void the invoice first', 400);
+    run('DELETE FROM tickets WHERE id = ?', id);
+    audit(actor.name, 'ticket.delete', t.number);
+    return { ok: true };
+  });
+}
+
 function setTicketStatus({ ticket_id, status, notify_customer = true }, actor) {
   const s = getSettings();
   if (!s.ticket_statuses.includes(status)) throw new AppError(`Unknown status. Valid: ${s.ticket_statuses.join(', ')}`);
