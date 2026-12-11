@@ -223,6 +223,8 @@ async function pageTickets(el) {
     bindRows(el);
     if (v === 'kanban') bindKanban(load);
   // Delete handler for kanban view (only shows for manager/admin)
+  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); })));
+  // Delete handler for kanban view (only shows for manager/admin)
   $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; try { const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); else toast('Delete failed: ' + (r.error || 'Unknown error'), true); } catch (err) { toast('Server error: ' + err.message, true); } }));
   };
   let t; $('#flt').oninput = () => { clearTimeout(t); t = setTimeout(load, 200); };
