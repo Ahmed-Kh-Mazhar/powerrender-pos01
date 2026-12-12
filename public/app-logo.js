@@ -27,7 +27,7 @@
     img.className = 'orp-tracking-logo';
     img.src = '/images/logo-track.png';
     img.alt = 'Store logo';
-    img.style.cssText = 'display:block;max-width:220px;max-height:100px;object-fit:contain;margin:0 auto 14px';
+    img.style.cssText = 'display:block;width:100%;height:auto;object-fit:contain;margin:0 auto 14px';
     img.onerror = () => img.remove();
     app.insertBefore(img, app.firstChild);
   }
