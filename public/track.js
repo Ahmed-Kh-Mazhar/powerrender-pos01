@@ -6,7 +6,7 @@ fetch('/api/track/' + encodeURIComponent(code)).then((r) => r.ok ? r.json() : Pr
   document.title = `${t.store.name} – ${t.number}`;
   const idx = t.statuses.indexOf(t.status);
   document.getElementById('app').innerHTML = `
-    <h1>${esc(t.store.name)}</h1><p class="muted">Repair ${esc(t.number)} · ${esc(t.device)}</p>
+    <p class="muted">Repair ${esc(t.number)} · ${esc(t.device)}</p>
     <div class="card"><h2>Status: ${esc(t.status)}</h2>
       <ul class="steps">${t.statuses.map((s, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}"><i></i>${esc(s)}</li>`).join('')}</ul>
       ${t.due_date ? `<p>Estimated ready: <b>${new Date(t.due_date + 'T12:00').toLocaleDateString()}</b></p>` : ''}
