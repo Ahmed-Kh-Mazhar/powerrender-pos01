@@ -1,7 +1,7 @@
 // Business logic shared by the web API and the MCP server.
 // Every function takes plain objects and returns plain objects, so both front doors behave identically.
 const crypto = require('node:crypto');
-const { tx, all, get, run } = require('./db');
+const { tx, all, get, run, kvGet, kvSet } = require('./db');
 const notify = require('./notify');
 
 // Database constraint errors become clear messages instead of "Server error".
@@ -173,6 +173,43 @@ function nextNumber(table, prefix) {
 
 function audit(actor, action, detail = '') {
   run('INSERT INTO audit_log (actor, action, detail) VALUES (?, ?, ?)', actor || 'system', action, typeof detail === 'string' ? detail : JSON.stringify(detail));
+}
+
+// ---------------------------------------------------------------- store logo
+// The shop logo is stored server-side (base64 data URL in the kv table) so it
+// survives reloads, shows on every device and on the public tracking page, and
+// runs on Cloudflare where the app cannot write files to the repo/images folder.
+const LOGO_KEY = 'store_logo';
+const LOGO_MAX = 1024 * 1024; // 1 MB
+
+function getLogo() {
+  return kvGet(LOGO_KEY) || '';
+}
+
+function setLogo(dataUrl, actor) {
+  if (!dataUrl) {
+    tx(() => {
+      run('DELETE FROM kv WHERE key = ?', LOGO_KEY);
+      audit(actor?.name, 'logo.remove', 'store logo removed');
+    });
+    return '';
+  }
+  if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) throw new AppError('Invalid logo image');
+  const base64 = dataUrl.split(',')[1];
+  if ((base64.length * 3) / 4 > LOGO_MAX) throw new AppError('Logo must be 1 MB or smaller.');
+  tx(() => {
+    kvSet(LOGO_KEY, dataUrl);
+    audit(actor?.name, 'logo.upload', 'store logo updated');
+  });
+  return dataUrl;
+}
+
+function removeLogo(actor) {
+  tx(() => {
+    run('DELETE FROM kv WHERE key = ?', LOGO_KEY);
+    audit(actor?.name, 'logo.remove', 'store logo removed');
+  });
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------- customers
@@ -444,70 +481,6 @@ function updateTicket(id, data, actor) {
     return getTicket(t.id);
   });
 }
-function deleteTicket(id, actor) {
-  // Only admins and managers can delete tickets (tech role cannot)
-  const allowedRoles = ['manager', 'admin'];
-  if (!actor || !allowedRoles.includes(actor.role)) {
-    throw new AppError('Only admins and managers can delete tickets', 403);
-  }
-  return tx(() => {
-    const t = get('SELECT number, invoice_id FROM tickets WHERE id = ?', id);
-    if (!t) throw notFound('Ticket');
-    if (t.invoice_id) throw new AppError('Cannot delete ticket that is already invoiced — void the invoice first', 400);
-    run('DELETE FROM tickets WHERE id = ?', id);
-    audit(actor.name, 'ticket.delete', t.number);
-    return { ok: true };
-  });
-}
-
-function deleteTicket(id, actor) {
-  // Only admins and managers can delete tickets (tech role cannot)
-  const allowedRoles = ['manager', 'admin'];
-  if (!actor || !allowedRoles.includes(actor.role)) {
-    throw new AppError('Only admins and managers can delete tickets', 403);
-  }
-  return tx(() => {
-    const t = get('SELECT number, invoice_id FROM tickets WHERE id = ?', id);
-    if (!t) throw notFound('Ticket');
-    if (t.invoice_id) throw new AppError('Cannot delete ticket that is already invoiced — void the invoice first', 400);
-    run('DELETE FROM tickets WHERE id = ?', id);
-    audit(actor.name, 'ticket.delete', t.number);
-    return { ok: true };
-  });
-}
-
-function deleteTicket(id, actor) {
-  // Only admins and managers can delete tickets (tech role cannot)
-  const allowedRoles = ['manager', 'admin'];
-  if (!actor || !allowedRoles.includes(actor.role)) {
-    throw new AppError('Only admins and managers can delete tickets', 403);
-  }
-  return tx(() => {
-    const t = get('SELECT number, invoice_id FROM tickets WHERE id = ?', id);
-    if (!t) throw notFound('Ticket');
-    if (t.invoice_id) throw new AppError('Cannot delete ticket that is already invoiced — void the invoice first', 400);
-    run('DELETE FROM tickets WHERE id = ?', id);
-    audit(actor.name, 'ticket.delete', t.number);
-    return { ok: true };
-  });
-}
-
-function deleteTicket(id, actor) {
-  // Only admins and managers can delete tickets (tech role cannot)
-  const allowedRoles = ['manager', 'admin'];
-  if (!actor || !allowedRoles.includes(actor.role)) {
-    throw new AppError('Only admins and managers can delete tickets', 403);
-  }
-  return tx(() => {
-    const t = get('SELECT number, invoice_id FROM tickets WHERE id = ?', id);
-    if (!t) throw notFound('Ticket');
-    if (t.invoice_id) throw new AppError('Cannot delete ticket that is already invoiced — void the invoice first', 400);
-    run('DELETE FROM tickets WHERE id = ?', id);
-    audit(actor.name, 'ticket.delete', t.number);
-    return { ok: true };
-  });
-}
-
 function setTicketStatus({ ticket_id, status, notify_customer = true }, actor) {
   const s = getSettings();
   if (!s.ticket_statuses.includes(status)) throw new AppError(`Unknown status. Valid: ${s.ticket_statuses.join(', ')}`);
@@ -1017,4 +990,5 @@ module.exports = {
   listPOs, getPO, createPO, setPOStatus, receivePO, partsOrderList,
   listAppointments, bookAppointment, updateAppointment, clock, clockStatus,
   report, dashboard, localToday, defaultSupplier,
+  getLogo, setLogo, removeLogo,
 };
