@@ -2,8 +2,21 @@
 (() => {
   'use strict';
 
+  const html = document.documentElement;
+  const saved = localStorage.getItem('orp_theme');
+  if (saved === 'dark') html.classList.add('theme-dark');
+  else if (saved === 'light') html.classList.add('theme-light');
+  else if (window.matchMedia('(prefers-color-scheme: dark)').matches) html.classList.add('theme-dark');
+  else html.classList.add('theme-light');
+
+  function themeMatchesDark() {
+    const saved = localStorage.getItem('orp_theme');
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
   function themeLogo() {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? '/images/logo-dark.png' : '/images/logo-light.png';
+    return themeMatchesDark() ? '/images/logo-dark.png' : '/images/logo-light.png';
   }
 
   // <!-- LOGO PRINT HEADER: place the shop logo in print headers for receipts and invoices. -->
