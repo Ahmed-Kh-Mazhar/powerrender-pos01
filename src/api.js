@@ -45,6 +45,19 @@ add('GET', '/settings', 'tech', (c) => { const s = S.getSettings(); if (c.user.r
 add('PUT', '/settings', 'admin', (c) => S.updateSettings(c.body));
 add('POST', '/webhooks/test', 'admin', (c) => { S.emit('test', { message: 'Test event from OpenRepairPOS', store: S.getSettings().store_name }); return { ok: true }; });
 
+add('GET', '/settings/logo', 'tech', (c) => ({ logo: S.getLogo() }));
+add('POST', '/settings/logo', 'admin', async (c) => {
+  const file = c.formData?.get('logo');
+  if (!file || !(file instanceof File)) throw new S.AppError('No logo file uploaded');
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new S.AppError('Choose a PNG, JPG or WebP image.');
+  if (file.size > 1024 * 1024) throw new S.AppError('Logo must be 1 MB or smaller.');
+  const ab = await file.arrayBuffer();
+  const dataUrl = `data:${file.type};base64,${toBase64(ab)}`;
+  S.setLogo(dataUrl, c.user);
+  return { logo: dataUrl };
+});
+add('DELETE', '/settings/logo', 'admin', (c) => { S.removeLogo(c.user); return { ok: true }; });
+
 add('GET', '/users', 'tech', () => A.listUsers());
 add('POST', '/users', 'admin', (c) => A.saveUser(c.body));
 add('PUT', '/users/:id', 'admin', (c) => { const u = A.saveUser(c.body, c.id); if (c.user.id === c.id) c.login(c.id); return u; });
@@ -62,10 +75,6 @@ add('GET', '/tickets', 'tech', (c) => S.listTickets({ ...c.query, open: c.query.
 add('POST', '/tickets', 'tech', (c) => S.createTicket(c.body, c.user));
 add('GET', '/tickets/:id', 'tech', (c) => S.getTicket(c.params.id));
 add('PUT', '/tickets/:id', 'tech', (c) => S.updateTicket(c.id, c.body, c.user));
-add('DELETE', '/tickets/:id', 'manager', (c) => S.deleteTicket(c.params.id, c.user));
-add('DELETE', '/tickets/:id', 'manager', (c) => S.deleteTicket(c.params.id, c.user));
-add('DELETE', '/tickets/:id', 'manager', (c) => S.deleteTicket(c.params.id, c.user));
-add('DELETE', '/tickets/:id', 'manager', (c) => S.deleteTicket(c.params.id, c.user));
 add('POST', '/tickets/:id/notes', 'tech', (c) => {
   if (!['internal', 'diagnostic'].includes(c.body.type || 'internal')) throw new S.AppError('type must be internal or diagnostic');
   S.addNote({ ticket_id: c.id, type: c.body.type || 'internal', body: String(c.body.body || '') }, c.user);
@@ -125,6 +134,13 @@ function sameOrigin(request, url) {
 }
 const cookieOf = (req, name) => (req.headers.get('cookie') || '').split(';').map((x) => x.trim()).find((x) => x.startsWith(name + '='))?.slice(name.length + 1);
 
+function toBase64(buffer) {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
 async function handleApi(request, path, ip = '') {
   const url = new URL(request.url);
   const route = routes.find((r) => r.method === request.method && r.re.test(path));
@@ -147,9 +163,20 @@ async function handleApi(request, path, ip = '') {
 
   try {
     if (!['GET', 'HEAD'].includes(request.method)) {
-      const text = await request.text();
-      if (text.length > 5e6) throw new S.AppError('Request too large', 413);
-      if (text) { try { c.body = JSON.parse(text); } catch { throw new S.AppError('Invalid JSON'); } }
+      const contentType = request.headers.get('content-type') || '';
+      if (contentType.includes('multipart/form-data')) {
+        const length = Number(request.headers.get('content-length') || 0);
+        if (length > 6 * 1024 * 1024) throw new S.AppError('Request too large', 413);
+        const formData = await request.formData();
+        c.formData = formData;
+        for (const [key, value] of formData.entries()) {
+          if (!(value instanceof File)) c.body[key] = value;
+        }
+      } else {
+        const text = await request.text();
+        if (text.length > 5e6) throw new S.AppError('Request too large', 413);
+        if (text) { try { c.body = JSON.parse(text); } catch { throw new S.AppError('Invalid JSON'); } }
+      }
     }
     if (route.access !== 'public') {
       const auth = request.headers.get('authorization') || '';
