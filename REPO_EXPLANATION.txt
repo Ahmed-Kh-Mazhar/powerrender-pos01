@@ -104,22 +104,21 @@ src/seed.js — Sample data for npm run seed and setup wizard:
   appointment. Parts4Cells is the default supplier on items.
 
 public/ — Single-page web app (vanilla JS, no build step):
-  index.html — App shell; loads app.css, app.js, app-logo.js, app-templates.js,
-  app-template-navigation.js.
+  index.html — App shell; loads app.css, app.js, app-logo.js, app-templates.js.
   app.js (96 KB) — Entire SPA: hash-based router, API client, auth (setup,
   login, logout, clock in/out), page renderers for Dashboard, Tickets (list +
   drag-and-drop kanban), New Ticket, Ticket detail, Customers, Inventory,
   Repair Prices, Point of Sale (cart, barcode scanning, cash change), Invoices,
   Purchase Orders + Parts4Cells reorder, Appointments (two-week planner),
   Reports (CSS bar charts, CSV export), Settings (Store/Tickets/Users/AI &
-  API/Webhooks/Parts4Cells). Escapes all user text with esc(); no inline
-  scripts or onclick= attributes (CSP-compliant).
+  API/Webhooks/Parts4Cells plus Receipt/Invoice/Tracking template editors).
+  Escapes all user text with esc(); no inline scripts or onclick= attributes
+  (CSP-compliant).
   app-logo.js — Static logo images from public/images folder (logo-light for shell, logo-print for receipts/invoices, logo-track for tracking page)
   on receipts/invoices print header and public tracking page.
-  app-templates.js — Template editors for receipt/invoice/tracking: choose
-  fields to show, edit labels, live preview, applies to print blocks and
-  tracking page.
-  app-template-navigation.js — Adds template-editor tabs to Settings nav.
+  app-templates.js — Shared receipt/invoice/tracking field sets and saved
+  labels; applies them to print blocks and the public tracking page. Template
+  editor UI is rendered by app.js as native Settings tabs.
   app.css — All styling: CSS variables (dark mode), responsive shell, cards,
   buttons, pills, kanban, POS tiles, print styles, .p4c accent.
   track.html — Public customer tracking page (no login, noindex).

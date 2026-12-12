@@ -18,6 +18,7 @@ const call = async (method, url, body, headers = {}) => {
   const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
   return { status: r.status, body: await r.json() };
 };
+const fetchText = async (url) => { const r = await fetch(base + url); return r.text(); };
 
 test.before(async () => {
   if (!app) { base = process.env.TEST_URL.replace(/\/$/, ''); return; }
@@ -176,6 +177,16 @@ test('setup, tickets, inventory, invoices, MCP', async (t) => {
       assert.deepEqual([...u.searchParams.keys()].sort(), ['q', 'utm_campaign', 'utm_medium', 'utm_source']);
       assert.equal(u.searchParams.get('utm_source'), 'openrepairpos');
     }
+  });
+
+  await t.test('settings template tabs are native router tabs, not duplicated', async () => {
+    const index = await fetchText('/index.html');
+    assert.ok(!index.includes('app-template-navigation.js'), 'duplicate template-navigation script must no longer be loaded');
+    const app = await fetchText('/app.js');
+    assert.ok(app.includes("['receipt-template', 'Receipt template']"), 'app.js registers the Receipt template settings tab');
+    assert.ok(app.includes("['invoice-template', 'Invoice template']"), 'app.js registers the Invoice template settings tab');
+    assert.ok(app.includes("['tracking-template', 'Tracking page template']"), 'app.js registers the Tracking page template settings tab');
+    assert.ok(app.includes('function renderTemplateEditor'), 'app.js renders the template editor natively');
   });
 
   await t.test('sign out ends the session', async () => {

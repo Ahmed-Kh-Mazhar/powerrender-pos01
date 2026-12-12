@@ -1,8 +1,8 @@
-/* <!-- LOGO PRINT HEADER: TEMPLATE EDITORS — receipt, invoice and tracking field options with live preview. --> */
+/* <!-- LOGO PRINT HEADER: TEMPLATE DATA — shared receipt/invoice/tracking field sets, saved labels, and applying them to print blocks and the tracking page. --> */
 (() => {
   'use strict';
   const STORAGE = 'orp_document_templates_v1';
-  const ESC = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ESC = (value) => String(value ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FIELD_SETS = {
     receipt: [
       ['store_name', 'Store name'], ['store_address', 'Store address'], ['store_contact', 'Store phone and email'],
@@ -25,9 +25,7 @@
     ],
   };
   const DEFAULTS = Object.fromEntries(Object.entries(FIELD_SETS).map(([name, fields]) => [name, Object.fromEntries(fields.map(([key, label]) => [key, { enabled: true, label }]))]));
-  const NAMES = { receipt: 'Receipt template', invoice: 'Invoice template', tracking: 'Tracking page template' };
   let templates = load();
-  let previewTimer;
 
   function load() {
     try {
@@ -50,63 +48,6 @@
     clearTimeout(notice.timer); notice.timer = setTimeout(() => { toast.hidden = true; }, error ? 5000 : 2400);
   }
 
-  // <!-- LOGO PRINT HEADER: add the three requested template options after Parts4Cells in Settings. -->
-  function addTemplateTabs() {
-    const tabs = document.querySelector('#main .tabs');
-    if (!tabs || tabs.querySelector('[data-template-tab]')) return;
-    for (const [key, title] of Object.entries(NAMES)) {
-      const link = document.createElement('a');
-      link.href = `#/settings/${key}-template`;
-      link.textContent = title;
-      link.dataset.templateTab = key;
-      link.className = location.hash === link.getAttribute('href') ? 'on' : '';
-      tabs.appendChild(link);
-    }
-  }
-  function activeTemplate() {
-    const match = location.hash.match(/^#\/settings\/(receipt|invoice|tracking)-template(?:\?|$)/);
-    return match?.[1] || '';
-  }
-  function previewField(template, key, content, tag = 'div') {
-    const c = cfg(template, key);
-    if (!c.enabled) return '';
-    return `<${tag} class="orp-tpl-preview-field"><b>${ESC(c.label)}:</b> ${content}</${tag}>`;
-  }
-  function previewMarkup(template) {
-    const image = `<img alt="Store logo" src="/images/logo-print.png" style="max-width:90px;max-height:42px;object-fit:contain">`;
-    if (template === 'tracking') return `<div class="orp-tpl-paper"><header>${cfg(template, 'store_name').enabled ? image : ''}<h2>Repair status</h2>${previewField(template, 'ticket_number', 'T-1042', 'p')}${previewField(template, 'device', 'Apple iPhone 15', 'p')}</header>
-      ${cfg(template, 'status').enabled ? `<section><h3>${ESC(cfg(template, 'status').label)}</h3><p>Ready for pickup</p><ol><li>New</li><li>In repair</li><li>Ready for pickup</li></ol></section>` : ''}
-      ${previewField(template, 'due_date', 'Dec 12, 2026', 'p')}${previewField(template, 'estimate', '$129.00', 'p')}
-      ${previewField(template, 'updates', 'Screen replacement completed.', 'p')}${previewField(template, 'questions', '555-0100 · 123 Main Street', 'p')}
-      ${previewField(template, 'powered_by', 'OpenRepairPOS', 'p')}</div>`;
-    const isReceipt = template === 'receipt';
-    return `<div class="orp-tpl-paper"><header class="orp-tpl-head"><div>${cfg(template, 'store_name').enabled ? image : ''}${previewField(template, 'store_address', '123 Main Street', 'p')}${previewField(template, 'store_contact', '555-0100 · shop@example.com', 'p')}</div><div>${previewField(template, 'document_title', isReceipt ? 'Repair receipt' : 'Invoice', 'h2')}${previewField(template, 'document_number', isReceipt ? 'T-1042' : 'INV-1001', 'p')}${previewField(template, 'date', 'Dec 7, 2026', 'p')}</div></header>
-      ${previewField(template, 'customer', 'Alex Customer · 555-0199', 'p')}${isReceipt ? `${previewField(template, 'device', 'Apple iPhone 15 · Serial 12345', 'p')}${previewField(template, 'problem', 'Cracked screen', 'p')}${previewField(template, 'estimate', '$129.00', 'p')}${previewField(template, 'due_date', 'Dec 12, 2026', 'p')}${previewField(template, 'deposit', '$25.00', 'p')}${previewField(template, 'custom', 'Color: Black', 'p')}${previewField(template, 'tracking', 'example.com/track/…', 'p')}${previewField(template, 'terms', 'Repairs carry a warranty on parts and labor.', 'p')}${previewField(template, 'signature', '____________________', 'p')}` : ''}
-      ${!isReceipt && cfg(template, 'items').enabled ? `<table><thead><tr><th>${ESC(cfg(template, 'items').label)}</th><th>Qty</th><th>Amount</th></tr></thead><tbody><tr><td>Screen replacement</td><td>1</td><td>$129.00</td></tr></tbody></table>` : ''}
-      ${!isReceipt ? `<div class="orp-tpl-totals">${previewField(template, 'subtotal', '$129.00', 'p')}${previewField(template, 'discount', '$0.00', 'p')}${previewField(template, 'tax', '$10.32', 'p')}${previewField(template, 'total', '$139.32', 'p')}${previewField(template, 'paid', '$25.00', 'p')}${previewField(template, 'balance', '$114.32', 'p')}${previewField(template, 'overpaid', '', 'p')}${previewField(template, 'payments', 'Cash $25.00', 'p')}${previewField(template, 'ticket', 'T-1042 · Warranty 90 days', 'p')}${previewField(template, 'terms', 'Repairs carry a warranty on parts and labor.', 'p')}</div>` : ''}</div>`;
-  }
-  function renderEditor(template) {
-    const host = document.querySelector('#main #tab');
-    if (!host || !template) return;
-    const fields = FIELD_SETS[template];
-    host.innerHTML = `<!-- LOGO PRINT HEADER: left-side field controls and right-side live template preview -->
-      <div class="orp-template-editor"><section class="card orp-template-controls"><h2>${ESC(NAMES[template])}</h2><p class="small muted">Choose which fields to include and edit each printed/displayed label. Preview updates as you edit.</p>
-        <div class="orp-template-field-list">${fields.map(([key, label]) => `<div class="orp-template-field" data-field-row="${key}"><label class="check"><input type="checkbox" data-enabled="${key}" ${cfg(template, key).enabled ? 'checked' : ''}> <span>${ESC(label)}</span></label><input aria-label="${ESC(label)} label" data-label="${key}" maxlength="60" value="${ESC(cfg(template, key).label)}"></div>`).join('')}</div>
-        <button type="button" class="btn primary" id="orp-template-save">Save ${ESC(NAMES[template])}</button>
-      </section><section class="card orp-template-preview-wrap"><h2>Preview</h2><div id="orp-template-preview">${previewMarkup(template)}</div></section></div>`;
-    const updatePreview = () => {
-      for (const [key] of fields) {
-        const enabled = host.querySelector(`[data-enabled="${key}"]`);
-        const label = host.querySelector(`[data-label="${key}"]`);
-        templates[template][key] = { enabled: !!enabled?.checked, label: (label?.value || '').trim().slice(0, 60) || FIELD_SETS[template].find(([k]) => k === key)[1] };
-      }
-      host.querySelector('#orp-template-preview').innerHTML = previewMarkup(template);
-    };
-    host.querySelectorAll('[data-enabled],[data-label]').forEach((input) => input.addEventListener('input', updatePreview));
-    host.querySelector('#orp-template-save').onclick = () => { updatePreview(); save(); applyTemplates(); };
-  }
-
-  // <!-- LOGO PRINT HEADER: identify existing receipt/invoice print blocks for field visibility and label updates. -->
   function alterPrintField(node, template, key) {
     const option = cfg(template, key);
     node.style.display = option.enabled ? '' : 'none';
@@ -172,7 +113,6 @@
     }
   }
 
-  // <!-- LOGO PRINT HEADER: configure tracking page field visibility and captions with the same template editor. -->
   function applyTrackingTemplate() {
     if (!location.pathname.startsWith('/track/')) return;
     const app = document.getElementById('app');
@@ -213,24 +153,12 @@
   }
 
   function applyTemplates() {
-    addTemplateTabs();
-    const template = activeTemplate();
-    if (template) {
-      const host = document.querySelector('#main #tab');
-      if (host && !host.dataset.templateEditorRendered) {
-        host.dataset.templateEditorRendered = template;
-        renderEditor(template);
-      } else if (host && host.dataset.templateEditorRendered !== template) {
-        host.dataset.templateEditorRendered = template;
-        renderEditor(template);
-      }
-    }
     document.querySelectorAll('#print-area .doc').forEach(applyPrintTemplate);
     applyTrackingTemplate();
   }
   const observer = new MutationObserver(applyTemplates);
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
-  window.addEventListener('hashchange', () => { const host = document.querySelector('#main #tab'); if (host) delete host.dataset.templateEditorRendered; setTimeout(applyTemplates, 0); });
+  window.addEventListener('hashchange', () => setTimeout(applyTemplates, 0));
   window.addEventListener('storage', () => { templates = load(); applyTemplates(); });
   applyTemplates();
 })();
