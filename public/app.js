@@ -14,20 +14,6 @@ const d = (s) => (s ? new Date(s.length === 10 ? s + 'T12:00' : s.replace(' ', '
 const localDate = (d = new Date(), addDays = 0) => { const x = new Date(d); x.setDate(x.getDate() + addDays); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const today = () => localDate();
 const isRole = (r) => ({ tech: 1, manager: 2, admin: 3 }[ME?.role] >= { tech: 1, manager: 2, admin: 3 }[r]);
-const THEME_KEY = 'orp_theme';
-
-function themeMatchesDark() {
-  const saved = localStorage.getItem(THEME_KEY);
-  if (saved === 'dark') return true;
-  if (saved === 'light') return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-function applyTheme() {
-  const html = document.documentElement;
-  html.classList.remove('theme-light', 'theme-dark');
-  if (!themeMatchesDark()) html.classList.add('theme-light');
-  else html.classList.add('theme-dark');
-}
 
 async function api(method, url, body) {
   const r = await fetch('/api' + url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -143,13 +129,12 @@ const ROUTES = [
 ];
 window.addEventListener('hashchange', () => ME && route());
 function sideLogoSrc() {
-  return themeMatchesDark() ? '/images/logo-dark.png' : '/images/logo-light.png';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? '/images/logo-dark.png' : '/images/logo-light.png';
 }
 function shell() {
   if ($('#main')) return $('#main');
   $('#app').innerHTML = `<div class="shell">
     <aside class="side" id="side"><div class="logo"><img src="${sideLogoSrc()}" alt="Store logo" style="width:100%;height:auto;display:block"></div>
-      <button class="btn sm theme-toggle" id="theme-toggle" title="Switch theme">${themeMatchesDark() ? '☀️' : '🌙'}</button>
       <nav>${NAV.filter((n) => isRole(n[2])).map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav>
       <div class="foot"><div><b>${esc(ME.name)}</b> · ${esc(ME.role)}</div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="clock">${ME.clocked_in ? 'Clock out' : 'Clock in'}</button><a href="#" id="logout">Sign out</a></div>
@@ -158,15 +143,6 @@ function shell() {
   drawTimerBadge();
   $('#logout').onclick = act(async () => { await POST('/logout'); ME = null; boot(); });
   $('#clock').onclick = act(async (e) => { const r = await POST('/clock/' + (ME.clocked_in ? 'out' : 'in')); ME.clocked_in = r.clocked_in; $('#clock').textContent = r.clocked_in ? 'Clock out' : 'Clock in'; toast(r.clocked_in ? 'Clocked in' : 'Clocked out'); });
-  $('#theme-toggle').onclick = () => {
-    const saved = localStorage.getItem(THEME_KEY);
-    const next = saved === 'dark' ? 'light' : 'dark';
-    localStorage.setItem(THEME_KEY, next);
-    applyTheme();
-    $('#theme-toggle').textContent = themeMatchesDark() ? '☀️' : '🌙';
-    const logo = $('.logo img');
-    if (logo) logo.src = sideLogoSrc();
-  };
   return $('#main');
 }
 function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<img src="${sideLogoSrc()}" alt="Store logo" style="width:100%;height:auto;display:block">${esc(S.store_name)}`; document.title = `${S.store_name} · OpenRepairPOS`; }
@@ -840,8 +816,4 @@ async function pageSettings(el, tab = 'store') {
 }
 
 window.closeModal = closeModal;
-applyTheme();
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (!localStorage.getItem(THEME_KEY)) { applyTheme(); $('#theme-toggle')?.textContent = themeMatchesDark() ? '☀️' : '🌙'; }
-});
 boot();
