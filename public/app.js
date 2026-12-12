@@ -131,7 +131,7 @@ window.addEventListener('hashchange', () => ME && route());
 function shell() {
   if ($('#main')) return $('#main');
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side" id="side"><div class="logo"><span class="orp-shell-logo"></span></div>
+    <aside class="side" id="side"><div class="logo"><i></i>${esc(S.store_name)}</div>
       <nav>${NAV.filter((n) => isRole(n[2])).map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav>
       <div class="foot"><div><b>${esc(ME.name)}</b> · ${esc(ME.role)}</div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="clock">${ME.clocked_in ? 'Clock out' : 'Clock in'}</button><a href="#" id="logout">Sign out</a></div>
@@ -142,7 +142,7 @@ function shell() {
   $('#clock').onclick = act(async (e) => { const r = await POST('/clock/' + (ME.clocked_in ? 'out' : 'in')); ME.clocked_in = r.clocked_in; $('#clock').textContent = r.clocked_in ? 'Clock out' : 'Clock in'; toast(r.clocked_in ? 'Clocked in' : 'Clocked out'); });
   return $('#main');
 }
-function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<span class="orp-shell-logo"></span>`; document.title = `${S.store_name} · OpenRepairPOS`; }
+function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<i></i>${esc(S.store_name)}`; document.title = `${S.store_name} · OpenRepairPOS`; }
 function drawTimerBadge() {
   let b = $('#timer-badge');
   if (!b) { b = document.createElement('a'); b.id = 'timer-badge'; b.className = 'pill ok'; b.style.cssText = 'display:block;margin:10px 10px 0;text-align:center'; $('.side nav')?.after(b); }
@@ -193,11 +193,10 @@ async function pageDashboard(el) {
 }
 function ticketTable(rows) {
   if (!rows.length) return '<div class="empty">No tickets.</div>';
-  return `<div class="table-wrap"><table><tr><th>Ticket</th><th>Customer</th><th>Device</th><th>Status</th><th>Due</th><th>Tech</th><th></th></tr>
+  return `<div class="table-wrap"><table><tr><th>Ticket</th><th>Customer</th><th>Device</th><th>Status</th><th>Due</th><th>Tech</th></tr>
     ${rows.map((t) => `<tr class="click ${t.overdue ? 'overdue' : ''}" data-href="#/tickets/${t.id}"><td class="mono">${esc(t.number)}</td><td>${esc(t.customer_name)}<div class="small muted">${esc(t.customer_phone)}</div></td>
       <td>${esc([t.brand, t.model].join(' ').trim() || t.device_type)}<div class="small muted">${esc((t.issue || '').slice(0, 60))}</div></td><td>${statusPill(t.status)}</td>
-      <td>${t.overdue ? `<span class="pill bad">${d(t.due_date)}</span>` : d(t.due_date)}</td><td>${esc(t.assigned_name || '')}</td>
-      <td>${isRole('manager') ? `<button class="btn sm danger" data-delete="${t.id}">Delete</button>` : ''}</td></tr>`).join('')}</table></div>`;
+      <td>${t.overdue ? `<span class="pill bad">${d(t.due_date)}</span>` : d(t.due_date)}</td><td>${esc(t.assigned_name || '')}</td></tr>`).join('')}</table></div>`;
 }
 const bindRows = (el) => $$('tr[data-href]', el).forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
 
@@ -222,10 +221,6 @@ async function pageTickets(el) {
     $('#res').innerHTML = v === 'kanban' ? kanban(rows) : `<div class="card">${ticketTable(rows)}</div>`;
     bindRows(el);
     if (v === 'kanban') bindKanban(load);
-  // Delete handler for kanban view (only shows for manager/admin)
-  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); })));
-  // Delete handler for kanban view (only shows for manager/admin)
-  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; try { const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); else toast('Delete failed: ' + (r.error || 'Unknown error'), true); } catch (err) { toast('Server error: ' + err.message, true); } }));
   };
   let t; $('#flt').oninput = () => { clearTimeout(t); t = setTimeout(load, 200); };
   $('#flt').onsubmit = (e) => e.preventDefault();
@@ -236,7 +231,7 @@ function kanban(rows) {
   const statuses = S.ticket_statuses.filter((s) => !S.closed_statuses.includes(s) || rows.some((r) => r.status === s));
   return `<div class="kanban">${statuses.map((s) => { const list = rows.filter((r) => r.status === s); return `<div class="lane" data-status="${esc(s)}"><h3><span>${esc(s)}</span><span>${list.length}</span></h3>
     ${list.map((t) => `<div class="kcard ${t.overdue ? 'overdue' : ''}" draggable="true" data-id="${t.id}"><div class="row" style="justify-content:space-between"><a class="mono" href="#/tickets/${t.id}">${esc(t.number)}</a><span class="small muted">${d(t.due_date)}</span></div>
-      <div><b>${esc([t.brand, t.model].join(' ').trim())}</b></div><div class="small muted">${esc(t.customer_name)} · ${esc((t.issue || '').slice(0, 40))}</div></div>${isRole('manager') ? `<div class="small" style="justify-content:flex-end"><button class="btn sm danger" data-delete="${t.id}">Delete</button></div>` : ''}</div>`).join('')}</div>`; }).join('')}</div>`;
+      <div><b>${esc([t.brand, t.model].join(' ').trim())}</b></div><div class="small muted">${esc(t.customer_name)} · ${esc((t.issue || '').slice(0, 40))}</div></div>`).join('')}</div>`; }).join('')}</div>`;
 }
 function bindKanban(reload) {
   $$('.kcard').forEach((c) => (c.ondragstart = (e) => e.dataTransfer.setData('text', c.dataset.id)));
@@ -372,7 +367,6 @@ async function pageTicket(el, id) {
   $('#nf').onsubmit = act(async (e) => { await POST(`/tickets/${t.id}/notes`, form(e.target)); reload(); });
   $('#copy').onclick = () => navigator.clipboard.writeText(trackUrl).then(() => toast('Copied'));
   $$('[data-rm]', el).forEach((b) => (b.onclick = act(async () => { await DEL(`/tickets/${t.id}/items/${b.dataset.rm}`); reload(); })));
-  $$('[data-delete]', el).forEach((b) => (b.onclick = act(async () => { if (!confirm('Are you sure you want to delete ticket ' + b.dataset.delete + '?')) return; const r = await DEL(`/tickets/${b.dataset.delete}`); if (r.ok) reload(); })));
   if ($('#inv')) $('#inv').onclick = act(async () => { const inv = await POST(`/tickets/${t.id}/invoice`); toast('Invoice ' + inv.number); location.hash = '#/invoices/' + inv.id; });
   $('#addpart').onclick = () => pickItem(async (item, qty) => { await POST(`/tickets/${t.id}/items`, { item_id: item.id, qty }); reload(); });
   $('#addlabor').onclick = () => {
@@ -406,7 +400,7 @@ async function pageTicket(el, id) {
     ${t.signature ? `<img src="${esc(t.signature)}" style="max-width:220px">` : '<p>Signature: ______________________</p>'}</div>`);
 }
 function docHead(title, number, date) {
-  return `<div class="head"><div><span class="orp-print-logo"></span><div style="font-size:18px;font-weight:700">${esc(S.store_name)}</div><div>${esc(S.store_address)}</div><div>${esc(S.store_phone)} ${esc(S.store_email)}</div></div>
+  return `<div class="head"><div><div style="font-size:18px;font-weight:700">${esc(S.store_name)}</div><div>${esc(S.store_address)}</div><div>${esc(S.store_phone)} ${esc(S.store_email)}</div></div>
     <div style="text-align:right"><div style="font-size:18px;font-weight:700">${esc(title)}</div><div>${esc(number)}</div><div>${dt(date)}</div></div></div>`;
 }
 function signaturePad(onSave) {
