@@ -22,15 +22,14 @@
   function brandTrackingPage() {
     if (!location.pathname.startsWith('/track/')) return;
     const app = document.getElementById('app');
-    const heading = app?.querySelector('h1');
-    if (!heading || app.querySelector('.orp-tracking-logo')) return;
+    if (!app || app.querySelector('.orp-tracking-logo')) return;
     const img = document.createElement('img');
     img.className = 'orp-tracking-logo';
     img.src = '/images/logo-track.png';
     img.alt = 'Store logo';
     img.style.cssText = 'display:block;max-width:220px;max-height:100px;object-fit:contain;margin:0 auto 14px';
     img.onerror = () => img.remove();
-    heading.parentNode.insertBefore(img, heading);
+    app.insertBefore(img, app.firstChild);
   }
 
   function updateBranding() {
