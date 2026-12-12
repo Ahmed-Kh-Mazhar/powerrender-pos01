@@ -125,7 +125,7 @@ const ROUTES = [
   [/^\/customers$/, pageCustomers], [/^\/customers\/(\d+)$/, pageCustomer], [/^\/inventory$/, pageInventory], [/^\/inventory\/(\d+)$/, pageItem],
   [/^\/prices$/, pagePrices], [/^\/pos$/, pagePOS], [/^\/invoices$/, pageInvoices], [/^\/invoices\/(\d+)$/, pageInvoice],
   [/^\/purchase-orders$/, pagePOs], [/^\/purchase-orders\/(\d+)$/, pagePO], [/^\/appointments$/, pageAppointments],
-  [/^\/reports$/, pageReports], [/^\/settings(?:\/(\w+))?$/, pageSettings],
+  [/^\/reports$/, pageReports], [/^\/settings(?:\/([\w-]+))?$/, pageSettings],
 ];
 window.addEventListener('hashchange', () => ME && route());
 function sideLogoSrc() {
@@ -892,7 +892,7 @@ async function pageSettings(el, tab = 'store') {
   }
 
   if (tab === 'receipt-template' || tab === 'invoice-template' || tab === 'tracking-template') {
-    renderTemplateEditor(tab);
+    renderTemplateEditor({ 'receipt-template': 'receipt', 'invoice-template': 'invoice', 'tracking-template': 'tracking' }[tab]);
   }
 }
 
