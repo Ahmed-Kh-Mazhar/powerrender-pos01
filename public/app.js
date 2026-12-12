@@ -128,10 +128,13 @@ const ROUTES = [
   [/^\/reports$/, pageReports], [/^\/settings(?:\/(\w+))?$/, pageSettings],
 ];
 window.addEventListener('hashchange', () => ME && route());
+function sideLogoSrc() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? '/images/logo-dark.png' : '/images/logo-light.png';
+}
 function shell() {
   if ($('#main')) return $('#main');
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side" id="side"><div class="logo"><img src="/images/logo-light.png" alt="Store logo" style="width:100%;height:auto;display:block"></div>
+    <aside class="side" id="side"><div class="logo"><img src="${sideLogoSrc()}" alt="Store logo" style="width:100%;height:auto;display:block"></div>
       <nav>${NAV.filter((n) => isRole(n[2])).map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav>
       <div class="foot"><div><b>${esc(ME.name)}</b> · ${esc(ME.role)}</div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="clock">${ME.clocked_in ? 'Clock out' : 'Clock in'}</button><a href="#" id="logout">Sign out</a></div>
@@ -142,7 +145,8 @@ function shell() {
   $('#clock').onclick = act(async (e) => { const r = await POST('/clock/' + (ME.clocked_in ? 'out' : 'in')); ME.clocked_in = r.clocked_in; $('#clock').textContent = r.clocked_in ? 'Clock out' : 'Clock in'; toast(r.clocked_in ? 'Clocked in' : 'Clocked out'); });
   return $('#main');
 }
-function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<img src="/images/logo-light.png" alt="Store logo" style="width:100%;height:auto;display:block">${esc(S.store_name)}`; document.title = `${S.store_name} · OpenRepairPOS`; }
+function refreshLogo() { const l = $('.logo'); if (l) l.innerHTML = `<img src="${sideLogoSrc()}" alt="Store logo" style="width:100%;height:auto;display:block">${esc(S.store_name)}`; document.title = `${S.store_name} · OpenRepairPOS`; }
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { refreshLogo(); });
 function drawTimerBadge() {
   let b = $('#timer-badge');
   if (!b) { b = document.createElement('a'); b.id = 'timer-badge'; b.className = 'pill ok'; b.style.cssText = 'display:block;margin:10px 10px 0;text-align:center'; $('.side nav')?.after(b); }

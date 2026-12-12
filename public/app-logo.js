@@ -2,6 +2,10 @@
 (() => {
   'use strict';
 
+  function themeLogo() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? '/images/logo-dark.png' : '/images/logo-light.png';
+  }
+
   // <!-- LOGO PRINT HEADER: place the shop logo in print headers for receipts and invoices. -->
   function brandPrintArea() {
     const area = document.getElementById('print-area');
@@ -22,14 +26,17 @@
   function brandTrackingPage() {
     if (!location.pathname.startsWith('/track/')) return;
     const app = document.getElementById('app');
-    if (!app || app.querySelector('.orp-tracking-logo')) return;
-    const img = document.createElement('img');
-    img.className = 'orp-tracking-logo';
-    img.src = '/images/logo-track.png';
-    img.alt = 'Store logo';
-    img.style.cssText = 'display:block;width:100%;height:auto;object-fit:contain;margin:0 auto 14px';
-    img.onerror = () => img.remove();
-    app.insertBefore(img, app.firstChild);
+    if (!app) return;
+    let img = app.querySelector('.orp-tracking-logo');
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'orp-tracking-logo';
+      img.alt = 'Store logo';
+      img.style.cssText = 'display:block;width:100%;height:auto;object-fit:contain;margin:0 auto 14px';
+      img.onerror = () => img.remove();
+      app.insertBefore(img, app.firstChild);
+    }
+    img.src = themeLogo();
   }
 
   function updateBranding() {
@@ -39,4 +46,5 @@
   const observer = new MutationObserver(updateBranding);
   observer.observe(document.documentElement, { childList: true, subtree: true });
   updateBranding();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { updateBranding(); });
 })();
