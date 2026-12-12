@@ -131,12 +131,12 @@ window.addEventListener('hashchange', () => ME && route());
 function shell() {
   if ($('#main')) return $('#main');
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side" id="side"><div class="logo"><img src="/images/logo-light.png" alt="Store logo" style="width:100%;height:auto;display:block"></div></div>
+    <aside class="side" id="side"><div class="logo"><img src="/images/logo-light.png" alt="Store logo" style="width:100%;height:auto;display:block"></div>
       <nav>${NAV.filter((n) => isRole(n[2])).map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav>
       <div class="foot"><div><b>${esc(ME.name)}</b> · ${esc(ME.role)}</div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="clock">${ME.clocked_in ? 'Clock out' : 'Clock in'}</button><a href="#" id="logout">Sign out</a></div>
         <div style="margin-top:10px"><a href="https://www.facebook.com/powerrenderlab" target="_blank" rel="noopener"><strong>PowerRender</strong></a> system portal${S.p4c_enabled ? '<br>Developed By <a href="https://www.facebook.com/Ah.Kh.MAZHAR" target="_blank" rel="noopener"><strong>Ahmed Khalid</strong></a>' : ''}</div></div>
-    </aside><main id="main"></main></div>`;
+    </aside><main id="main"></main></div></div>`;
   drawTimerBadge();
   $('#logout').onclick = act(async () => { await POST('/logout'); ME = null; boot(); });
   $('#clock').onclick = act(async (e) => { const r = await POST('/clock/' + (ME.clocked_in ? 'out' : 'in')); ME.clocked_in = r.clocked_in; $('#clock').textContent = r.clocked_in ? 'Clock out' : 'Clock in'; toast(r.clocked_in ? 'Clocked in' : 'Clocked out'); });
