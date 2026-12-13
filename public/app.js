@@ -822,8 +822,8 @@ function renderTemplateEditor(tab) {
 }
 // ------------------------------------------------------------------ settings
 async function pageSettings(el, tab = 'store') {
-  const tabs = [['store', 'Store'], ['users', 'Users'], ['tickets', 'Tickets'], ['receipt-template', 'Receipt template'], ['invoice-template', 'Invoice template'], ['tracking-template', 'Tracking page template'], ['ai', 'AI & API'], ['integrations', 'Webhooks'], ['parts', 'Parts4Cells']];
-  el.innerHTML = pageTop('Settings') + `<div class="tabs">${tabs.map(([k, l]) => `<a href="#/settings/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div><div id="tab"></div>`;
+  const tabs = [['store', 'Store'], ['users', 'Users'], ['tickets', 'Tickets'], ['receipt-template', 'Receipt template'], ['invoice-template', 'Invoice template'], ['tracking-template', 'Tracking page template'], ['ai', 'AI & API'], ['integrations', 'Webhooks', true], ['parts', 'Order Parts', true]];
+  el.innerHTML = pageTop('Settings') + `<div class="tabs">${tabs.map(([k, l, soon]) => soon ? `<span class="tab-soon">${l} <span class="soon">soon</span></span>` : `<a href="#/settings/${k}" class="${k === tab ? 'on' : ''}">${l}</a>`).join('')}</div><div id="tab"></div>`;
   const t = $('#tab');
   const saveForm = (f, fields) => act(async (e) => { const v = form(e.target); const patch = {}; for (const k of fields) patch[k] = v[k]; S = await PUT('/settings', patch); refreshLogo(); toast('Saved'); });
   if (tab === 'store') {

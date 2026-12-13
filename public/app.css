@@ -92,6 +92,8 @@ tr.overdue td:first-child { box-shadow: inset 3px 0 var(--danger); }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .tabs a { padding: 8px 12px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a.on { color: var(--brand); border-color: var(--brand); text-decoration: none; }
+.tabs .tab-soon { padding: 8px 12px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: default; white-space: nowrap; }
+.tabs .soon { color: var(--danger); font-size: 12px; margin-left: 4px; }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
 .kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
 .lane { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-height: 120px; }
