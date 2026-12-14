@@ -276,8 +276,8 @@ async function pageNewTicket(el) {
   el.innerHTML = pageTop('New repair ticket') + `<form id="tf"><div class="split"><div class="grid">
     <div class="card"><h2>Customer</h2><div id="cust"></div></div>
     <div class="card"><h2>Device</h2><div class="grid g3">
-      ${field('Type', sel('device_type', [['', '-- choose --'], ...(S.device_types || []).map((x) => [x, x])], 'Phone'))}
-      ${field('Brand', sel('brand', [['', '-- choose --'], ...(S.brands || []).map((x) => [x, x])], ''))}${field('Model', inp('model', '', 'placeholder="iPhone 13"'))}
+      ${field('Type', sel('device_type', ['Phone', 'Tablet', 'Laptop', 'Desktop', 'Watch', 'Console', 'Other'], 'Phone'))}
+      ${field('Brand', inp('brand', '', 'list="brands" placeholder="Apple"'))}${field('Model', inp('model', '', 'placeholder="iPhone 13"'))}
       ${field('IMEI / Serial', inp('serial'))}${field('Passcode / pattern', inp('passcode'))}${field('Priority', sel('priority', ['low', 'normal', 'high', 'urgent'], 'normal'))}</div>
       <datalist id="brands">${['Apple', 'Samsung', 'Google', 'Motorola', 'OnePlus', 'LG', 'Huawei', 'Xiaomi', 'Dell', 'HP', 'Lenovo'].map((b) => `<option value="${b}">`).join('')}</datalist>
       ${(S.ticket_custom_fields || []).length ? `<div class="grid g3">${customInputs()}</div>` : ''}
@@ -285,16 +285,6 @@ async function pageNewTicket(el) {
       ${prices.length ? field('Quick pick from price list', `<select id="pp"><option value="">—</option>${prices.map((p) => `<option value="${p.id}">${esc(p.brand)} ${esc(p.model)} – ${esc(p.repair)} (${money(p.price)})</option>`).join('')}</select>`) : ''}
     </div>
     <div class="card"><h2>Pre-repair checklist</h2><div class="checks">${S.checklist.map((c, i) => `<label class="check"><input type="checkbox" name="chk_${i}"> ${esc(c)}</label>`).join('')}</div></div>
-    <div class="card"><h2>Parts and Services</h2>
-      <div class="row" style="margin-bottom:12px">
-        <input type="text" id="ps-description" class="grow" placeholder="Description" required>
-        <input type="number" id="ps-price" class="grow" step="0.01" min="0" placeholder="Price" required>
-        <div class="btn sm" id="ps-select-item">Select from Inventory</div>
-        <div class="btn sm primary" id="ps-add-item">Add Item</div>
-      </div>
-      <div id="parts-items-list" style="margin-top:8px"></div>
-      <div style="margin-top:12px; padding-top:8px; border-top:1px solid #e0e0e0"><b>Estimated Total: </b><span id="ps-estimate-total">0.00</span> ${S.currency || 'USD'}</div>
-</div>
   </div><div class="grid">
     <div class="card"><h2>Job</h2>
       ${field('Repair type', repairTypeSel())}
@@ -318,98 +308,15 @@ async function pageNewTicket(el) {
     const rt = (S.repair_types || []).find((x) => x.toLowerCase() === p.repair.toLowerCase()) || (S.repair_types || []).find((x) => p.repair.toLowerCase().includes(x.toLowerCase().split(' ')[0]));
     if (rt) f.repair_type.value = rt;
     if (!f.issue.value) f.issue.value = p.repair; f.dataset.priceItem = p.item_id || ''; f.dataset.priceDesc = `${p.repair} – ${p.brand} ${p.model}`; f.dataset.price = p.price;
-  }
-  
-  // Parts and Services item management
-  $('#ps-add-item').click = async () => {
-    const desc = $('#ps-description').value;
-    const price = $('#ps-price').value;
-    if (!desc || !price) {
-      toast('Please enter both description and price', true);
-      return;
-    }
-    
-    const psItemCount = $('.item-row').length + 1;
-    const itemId = `ps-item-${psItemCount}`;
-    
-    const rowHtml = `
-      <div class="item-row" id="${itemId}" style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #ee;">
-        <input type="hidden" name="ps-desc[${psItemCount}]" value="${desc}">
-        <input type="hidden" name="ps-price[${psItemCount}]" value="${price}">
-        <span class="grow">${esc(desc)}</span>
-        <span class="right">${money(Number(price))}</span>
-        <button class="btn sm danger" style="margin-left:8px" data-rm="${itemId}">Remove</button>
-      </div>
-    `;
-    
-    $('#parts-items-list').innerHTML += rowHtml;
-    
-    // Clear inputs
-    $('#ps-description').value = '';
-    $('#ps-price').value = '';
-    
-    // Re-attach remove handlers
-    document.querySelectorAll('[data-rm^="ps-item-"]').forEach((b) => {
-      b.onclick = act(async () => {
-        $(`#${b.dataset.rm}`).remove();
-        recalculatePsEstimate();
-      });
-    });
-    
-    recalculatePsEstimate();
   };
-  
-  const recalculatePsEstimate = () => {
-    let total = 0;
-    $$('#parts-items-list .item-row').forEach((row) => {
-      const price = row.querySelector('input[name="ps-price"]').value;
-      if (price && !isNaN(price)) {
-        total += Number(price);
-      }
-    });
-    $('#ps-estimate-total').textContent = total.toFixed(2);
-  };
-  
-  // Initialize on load
-  recalculatePsEstimate();
-  
-  // Select from Inventory button
-  $('#ps-select-item').click = async () => {
-    // Use the existing pickItem function but with a callback that fills the fields
-    pickItem(async (item, qty) => {
-      $('#ps-description').value = item.name || '';
-      $('#ps-price').value = item.price || 0;
-      closeModal();
-    }, { services: false });
-  };
-  
   $('#tf').onsubmit = act(async (e) => {
     if (!customer) throw new Error('Pick or create a customer first');
     const f = form(e.target);
     const pre_checklist = {}; S.checklist.forEach((c, i) => (pre_checklist[c] = !!f['chk_' + i]));
-    
-    // Collect Parts and Services items
-    const partsItems = [];
-    $$('#parts-items-list .item-row').forEach((row) => {
-      const desc = row.querySelector('input[name="ps-desc"]').value;
-      const price = row.querySelector('input[name="ps-price"]').value;
-      const kind = row.dataset.kind || 'part';
-      if (desc && price !== '') {
-        partsItems.push({ description: desc, unit_price: Number(price), kind: kind });
-      }
-    });
-    
-    // Calculate total estimate (original estimate + parts/services total)
-    const partsTotal = partsItems.reduce((sum, item) => sum + (item.unit_price || 0), 0);
-    const estimateValue = Number(f.estimate || 0) + partsTotal;
-    
-    // Get existing items from data-price or empty array
-    let items = e.target.dataset.price ? [{ description: e.target.dataset.priceDesc, unit_price: Number(e.target.dataset.price), kind: 'labor' }] : [];
-    
-    // Combine existing items with parts/services items
-    items = [...items, ...partsItems];
-    
-    const t = await POST('/tickets', { customer_id: customer.id, device_type: f.device_type, brand: f.brand, model: f.model, serial: f.serial, passcode: f.passcode, priority: f.priority, issue: f.issue, estimate: estimateValue || 0, due_date: f.due_date, assigned_to: f.assigned_to ? Number(f.assigned_to) : null, warranty_days: f.warranty_days, pre_checklist, items, repair_type: f.repair_type, custom: readCustom(e.target), deposit: f.deposit ? { amount: f.deposit, method: f.deposit_method } : null });
+    const items = e.target.dataset.price ? [{ description: e.target.dataset.priceDesc, unit_price: Number(e.target.dataset.price), kind: 'labor' }] : [];
+    // If the price-list entry is linked to a part, reserve it; the repair price covers part + labor.
+    if (e.target.dataset.priceItem) items[0] = { item_id: Number(e.target.dataset.priceItem), description: e.target.dataset.priceDesc, unit_price: Number(e.target.dataset.price) };
+    const t = await POST('/tickets', { customer_id: customer.id, device_type: f.device_type, brand: f.brand, model: f.model, serial: f.serial, passcode: f.passcode, priority: f.priority, issue: f.issue, estimate: f.estimate || 0, due_date: f.due_date, assigned_to: f.assigned_to ? Number(f.assigned_to) : null, warranty_days: f.warranty_days, pre_checklist, items, repair_type: f.repair_type, custom: readCustom(e.target), deposit: f.deposit ? { amount: f.deposit, method: f.deposit_method } : null });
     toast('Ticket ' + t.number + ' created');
     location.hash = '#/tickets/' + t.id;
   });
@@ -931,12 +838,10 @@ async function pageSettings(el, tab = 'store') {
       ${field('Notify customer when status becomes (one per line)', `<textarea name="notify_statuses">${esc(S.notify_statuses.join('\n'))}</textarea>`)}
       ${field('Device checklist items (one per line)', `<textarea name="checklist" rows="8">${esc(S.checklist.join('\n'))}</textarea>`)}
       <div class="grid g2">${field('Repair types (one per line — used for profit reports)', `<textarea name="repair_types" rows="8">${esc((S.repair_types || []).join('\n'))}</textarea>`)}
-      ${field("Device types (one per line)", `<textarea name="device_types" rows="8">${esc((S.device_types || []).join("\n"))}</textarea>`)}
-      ${field("Brands (one per line)", `<textarea name="brands" rows="8">${esc((S.brands || []).join("\n"))}</textarea>`)}
       ${field('Extra ticket fields (one per line, e.g. VIN, Mileage, Color)', `<textarea name="ticket_custom_fields" rows="8" placeholder="VIN\nMileage\nColor">${esc((S.ticket_custom_fields || []).join('\n'))}</textarea>`)}</div>
       ${field('Technician commission is a % of', sel('commission_basis', [['profit', 'Profit (repair revenue − parts cost)'], ['revenue', 'Revenue (before tax)']], S.commission_basis))}
       <p class="small muted">Email/SMS notifications are sent when SMTP or Twilio settings are present in the server's environment (see README).</p><button class="btn primary">Save</button></form>`;
-    $('#sf').onsubmit = act(async (e) => { const v = form(e.target); const lines = (k) => v[k].split('\n').map((x) => x.trim()).filter(Boolean); S = await PUT('/settings', { ticket_prefix: v.ticket_prefix, invoice_prefix: v.invoice_prefix, default_warranty_days: v.default_warranty_days, diagnostic_fee: v.diagnostic_fee, ticket_statuses: lines('ticket_statuses'), closed_statuses: lines('closed_statuses'), notify_statuses: lines('notify_statuses'), checklist: lines('checklist'), repair_types: lines('repair_types'), device_types: lines('device_types'), brands: lines('brands'), ticket_custom_fields: lines('ticket_custom_fields'), commission_basis: v.commission_basis }); toast('Saved'); });
+    $('#sf').onsubmit = act(async (e) => { const v = form(e.target); const lines = (k) => v[k].split('\n').map((x) => x.trim()).filter(Boolean); S = await PUT('/settings', { ticket_prefix: v.ticket_prefix, invoice_prefix: v.invoice_prefix, default_warranty_days: v.default_warranty_days, diagnostic_fee: v.diagnostic_fee, ticket_statuses: lines('ticket_statuses'), closed_statuses: lines('closed_statuses'), notify_statuses: lines('notify_statuses'), checklist: lines('checklist'), repair_types: lines('repair_types'), ticket_custom_fields: lines('ticket_custom_fields'), commission_basis: v.commission_basis }); toast('Saved'); });
   }
   if (tab === 'users') {
     const users = await GET('/users');
