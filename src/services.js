@@ -106,6 +106,8 @@ const DEFAULT_SETTINGS = {
   p4c_account_email: '',
   repair_types: ['Screen replacement', 'Battery replacement', 'Charging port', 'Back glass', 'Camera', 'Water damage', 'Diagnostics', 'Data recovery', 'Software', 'Other'],
   ticket_custom_fields: [],      // extra fields on every ticket, e.g. ["VIN", "Mileage", "Color"]
+  device_types: ['Phone', 'Tablet', 'Laptop', 'Desktop', 'Watch', 'Console', 'Other'],
+  device_brands: ['Apple', 'Samsung', 'Google', 'Microsoft', 'Dell', 'HP', 'Lenovo', 'OnePlus', 'Motorola', 'Xiaomi'],
   commission_basis: 'profit',    // 'profit' (revenue − parts cost) or 'revenue' (before tax)
   webhooks: [],                  // [{ url, events: ['*'] | ['ticket.created', ...] }]
 };
@@ -137,7 +139,7 @@ function updateSettings(patch) {
     });
   }
   if ('commission_basis' in patch && !['profit', 'revenue'].includes(patch.commission_basis)) throw new AppError('commission_basis must be profit or revenue');
-  const LISTS = ['ticket_statuses', 'closed_statuses', 'notify_statuses', 'checklist', 'repair_types', 'ticket_custom_fields'];
+  const LISTS = ['ticket_statuses', 'closed_statuses', 'notify_statuses', 'checklist', 'repair_types', 'ticket_custom_fields', 'device_types', 'device_brands'];
   for (const k of LISTS) {
     if (!(k in patch)) continue;
     if (!Array.isArray(patch[k])) throw new AppError(`${k} must be a list`);
@@ -383,6 +385,8 @@ function createTicket(data, actor) {
     if (!customerId && data.customer) customerId = saveCustomer(data.customer).id;
     if (!customerId || !get('SELECT 1 FROM customers WHERE id = ?', customerId)) throw new AppError('A valid customer_id (or a new customer) is required');
     if (data.status && !s.ticket_statuses.includes(data.status)) throw new AppError(`Unknown status. Valid: ${s.ticket_statuses.join(', ')}`);
+    if (data.device_type && !s.device_types.includes(data.device_type)) throw new AppError(`Unknown device_type. Valid: ${s.device_types.join(', ')}`);
+    if (data.brand && !s.device_brands.includes(data.brand)) throw new AppError(`Unknown brand. Valid: ${s.device_brands.join(', ')}`);
     checkTicketFields(data);
     const number = nextNumber('tickets', s.ticket_prefix);
     const tracking = crypto.randomBytes(6).toString('hex');
@@ -427,6 +431,8 @@ function checkTicketFields(data) {
 function updateTicket(id, data, actor) {
   const t = getTicket(id);
   const s = getSettings();
+  if (data.device_type && !s.device_types.includes(data.device_type)) throw new AppError(`Unknown device_type. Valid: ${s.device_types.join(', ')}`);
+  if (data.brand && !s.device_brands.includes(data.brand)) throw new AppError(`Unknown brand. Valid: ${s.device_brands.join(', ')}`);
   const f = ['priority', 'assigned_to', 'due_date', 'device_type', 'brand', 'model', 'serial', 'passcode', 'issue', 'estimate', 'warranty_days', 'pre_checklist', 'post_checklist', 'signature', 'repair_type', 'custom'];
   checkTicketFields(data);
   return tx(() => {
