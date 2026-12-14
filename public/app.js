@@ -286,7 +286,12 @@ async function pageNewTicket(el) {
     </div>
     <div class="card"><h2>Pre-repair checklist</h2><div class="checks">${S.checklist.map((c, i) => `<label class="check"><input type="checkbox" name="chk_${i}"> ${esc(c)}</label>`).join('')}</div></div>
     <div class="card"><h2>Parts and Services</h2>
-      <div class="row" style="margin-bottom:12px"><input type="text" id="ps-description" class="grow" placeholder="Description" required><input type="number" id="ps-price" class="grow" step="0.01" min="0" placeholder="Price" required><div class="btn sm" id="ps-add-item">Add Item</div></div>
+      <div class="row" style="margin-bottom:12px">
+        <input type="text" id="ps-description" class="grow" placeholder="Description" required>
+        <input type="number" id="ps-price" class="grow" step="0.01" min="0" placeholder="Price" required>
+        <div class="btn sm" id="ps-select-item">Select from Inventory</div>
+        <div class="btn sm primary" id="ps-add-item">Add Item</div>
+      </div>
       <div id="parts-items-list" style="margin-top:8px"></div>
       <div style="margin-top:12px; padding-top:8px; border-top:1px solid #e0e0e0"><b>Estimated Total: </b><span id="ps-estimate-total">0.00</span> ${S.currency || 'USD'}</div>
 </div>
@@ -367,6 +372,16 @@ async function pageNewTicket(el) {
   
   // Initialize on load
   recalculatePsEstimate();
+  
+  // Select from Inventory button
+  $('#ps-select-item').click = async () => {
+    // Use the existing pickItem function but with a callback that fills the fields
+    pickItem(async (item, qty) => {
+      $('#ps-description').value = item.name || '';
+      $('#ps-price').value = item.price || 0;
+      closeModal();
+    }, { services: false });
+  };
   
   $('#tf').onsubmit = act(async (e) => {
     if (!customer) throw new Error('Pick or create a customer first');
